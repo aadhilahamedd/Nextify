@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Container from 'react-bootstrap/Container'
 import { applyLocalCarImages, getCarImageUrl, getEliteCollectionCars, initialCars } from '../utils/carsStorage'
-import { getCarsAPI } from '../Services/allAPI'
+import { getCarsAPI, getPricingRulesAPI } from '../Services/allAPI'
 import ServiceRates from '../components/pricing/ServiceRates'
 import VipAmenitiesSection from '../components/VipAmenitiesSection'
 import ClientSection from '../components/ClientSection'
@@ -91,15 +91,22 @@ const brandLogos = [
 function Home() {
   const { t, lang, formatNumber } = useLanguage();
   const [dbCars, setDbCars] = useState(initialCars);
+  const [pricingRules, setPricingRules] = useState([]);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchCars = async () => {
-      const response = await getCarsAPI();
+      const [response, rulesRes] = await Promise.all([getCarsAPI(), getPricingRulesAPI()]);
+      if (cancelled) return;
       if (response && response.data && Array.isArray(response.data) && response.data.length) {
         setDbCars(applyLocalCarImages(response.data));
       }
+      if (rulesRes?.status === 200) {
+        setPricingRules(rulesRes.data?.rules || []);
+      }
     };
     fetchCars();
+    return () => { cancelled = true; };
   }, []);
 
   const navigate = useNavigate()
@@ -232,7 +239,7 @@ function Home() {
                     <p className="mb-1 text-uppercase collection-card-type">{car.type}</p>
                     <h3 className="h4 mb-3" style={{ fontFamily: 'Georgia, serif' }}>{car.name}</h3>
                     <div className="d-flex justify-content-between align-items-center">
-                      <span className="fw-bold" style={{ fontSize: '0.95rem' }}>{formatCarDayPriceForLang(car, lang) || car.price}</span>
+                      <span className="fw-bold" style={{ fontSize: '0.95rem' }}>{formatCarDayPriceForLang(car, lang, pricingRules) || car.price}</span>
                       <button
                         type="button"
                         className="lux-btn lux-btn-sm"
