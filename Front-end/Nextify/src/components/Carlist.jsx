@@ -164,9 +164,9 @@ function Carlist() {
                     </span>
                   </div>
 
-                  {formatCarDayPriceForLang(car, lang) && (
+                  {formatCarDayPriceForLang(car, lang, pricingRules) && (
                     <p className="mb-2 fw-semibold" style={{ color: '#f4f4f4', fontSize: '0.95rem' }}>
-                      {formatCarDayPriceForLang(car, lang)}
+                      {formatCarDayPriceForLang(car, lang, pricingRules)}
                       <span className="ms-1" style={{ color: '#888', fontWeight: 400, fontSize: '0.75rem' }}>{t('fleet.perDay')}</span>
                     </p>
                   )}

@@ -404,17 +404,6 @@ function hasPlace(value, name) {
   return String(value || '').toLowerCase().includes(String(name || '').toLowerCase());
 }
 
-function lookupIntercityPrice(vehicle, origin, destination) {
-  const table = INTERCITY_PRICES[vehicle.intercity];
-  if (!table) return null;
-  const ends = [origin, destination];
-  if (!ends.some((end) => hasPlace(end, 'riyadh'))) return null;
-  if (ends.some((end) => hasPlace(end, 'khobar'))) return table.Khobar;
-  if (ends.some((end) => hasPlace(end, 'jubail'))) return table.Jubail;
-  if (ends.some((end) => hasPlace(end, 'jeddah'))) return table.Jeddah;
-  return null;
-}
-
 function lookupGccPrice(vehicle, origin, destination) {
   if (!vehicle.gcc) return null;
   const ends = [origin, destination];
@@ -507,30 +496,13 @@ export function getOfficialQuote({
       }
       return customOfficialQuote('Please select a duration.');
     case 'intercity_transfer': {
-      if (returnTrip || !destination || !origin) {
-        return customOfficialQuote('Rate on Request', {
-          serviceType,
-          quoteStatus: 'rate_on_request',
-          origin,
-          destination,
-          pricingModel: 'intercity_fixed',
-        });
-      }
-      const configured = lookupIntercityPrice(vehicle, origin, destination);
-      if (configured == null) {
-        return customOfficialQuote('Rate on Request', {
-          serviceType,
-          quoteStatus: 'rate_on_request',
-          origin,
-          destination,
-          pricingModel: 'intercity_fixed',
-        });
-      }
-      return officialQuote(vehicle, configured, {
+      // Intercity fixed prices (Riyadh ↔ Bahrain, Riyadh ↔ Dammam with 15% VAT) are calculated authoritatively on the backend.
+      // All other intercity routes remain WhatsApp-assisted with no displayed price.
+      return customOfficialQuote('Rate on Request', {
         serviceType,
-        origin: origin || 'Riyadh',
+        quoteStatus: 'rate_on_request',
+        origin,
         destination,
-        pricingType: 'intercity_fixed',
         pricingModel: 'intercity_fixed',
       });
     }

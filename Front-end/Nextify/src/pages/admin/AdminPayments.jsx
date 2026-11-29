@@ -98,10 +98,9 @@ export default function AdminPayments() {
     if (formMountedForRef.current === paymentId) return;
 
     const pubKey = String(checkout.publishableKey || '').trim();
-    if (!pubKey.startsWith('pk_live_') || checkout.amountHalalas !== 100) {
-      setLiveTestError('Invalid LIVE checkout configuration returned by server.');
-      return;
-    }
+if (!pubKey.startsWith('pk_live_') || checkout.amountHalalas !== 100) {
+  return;
+}
 
     let cancelled = false;
     loadMoyasarAssets()
@@ -175,6 +174,15 @@ export default function AdminPayments() {
   const isLiveModeReady = liveTestStatus?.provider === 'moyasar' && liveTestStatus?.moyasarMode === 'live';
   const hasPendingTest = Boolean(liveTestStatus?.hasActivePendingTest);
   const startDisabled = startingTest || hasPendingTest || !isLiveModeReady || Boolean(activeSession);
+  const checkout = activeSession?.checkout;
+const invalidLiveCheckout = Boolean(
+  checkout &&
+  checkout.provider === 'moyasar' &&
+  (
+    !String(checkout.publishableKey || '').trim().startsWith('pk_live_') ||
+    checkout.amountHalalas !== 100
+  )
+);
 
   return (
     <div>
@@ -261,7 +269,7 @@ export default function AdminPayments() {
           </div>
         )}
 
-        {liveTestError && (
+        {(liveTestError || invalidLiveCheckout) && (
           <div
             style={{
               marginTop: '12px',
@@ -273,7 +281,7 @@ export default function AdminPayments() {
               fontSize: '13px',
             }}
           >
-            {liveTestError}
+            {liveTestError || 'Invalid LIVE checkout configuration returned by server.'}
           </div>
         )}
 

@@ -65,9 +65,9 @@ function Cardetails() {
           <Col lg={5}>
             <div>
               <h1 className="display-4 fw-normal mb-2" style={{ fontFamily: 'Georgia, serif' }}>{car.name}</h1>
-              {formatCarDayPriceForLang(car, lang) && (
+              {formatCarDayPriceForLang(car, lang, pricingRules) && (
                 <p className="mb-3" style={{ color: '#f4f4f4', fontSize: '1.15rem', fontWeight: 600 }}>
-                  {formatCarDayPriceForLang(car, lang)} <span style={{ color: '#888', fontWeight: 400, fontSize: '0.85rem' }}>{t('fleet.perDay')}</span>
+                  {formatCarDayPriceForLang(car, lang, pricingRules)} <span style={{ color: '#888', fontWeight: 400, fontSize: '0.85rem' }}>{t('fleet.perDay')}</span>
                 </p>
               )}
               <VehiclePricingDisplay rules={pricingRules} car={car} compact />
