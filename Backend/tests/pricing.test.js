@@ -37,12 +37,13 @@ const tests = [
   { name: 'Chauffeur S-Class half unavailable', payload: { serviceType: 'chauffeur', vehicleCategory: 'mercedes_s', durationType: 'half_day' }, expectCustom: true },
   { name: 'Chauffeur V-Class Full', payload: { serviceType: 'chauffeur', vehicleCategory: 'mercedes_v_class', durationType: 'full_day' }, expect: 2500 },
 
-  // Non-airport: Intercity Transfer
-  { name: 'Intercity Khobar Taurus', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Khobar', vehicleCategory: 'ford_taurus' }, expect: 1000 },
-  { name: 'Intercity Khobar GMC', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Khobar', vehicleCategory: 'gmc' }, expect: 1400 },
-  { name: 'Intercity Jeddah Lexus', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Jeddah', vehicleCategory: 'lexus_es' }, expect: 2200 },
-  { name: 'Intercity Jeddah to Riyadh uses same rate', payload: { serviceType: 'intercity_transfer', origin: 'Jeddah', destination: 'Riyadh', vehicleCategory: 'lexus_es' }, expect: 2200 },
-  { name: 'Intercity Al Khobar to Riyadh GMC uses same rate', payload: { serviceType: 'intercity_transfer', origin: 'Al Khobar', destination: 'Riyadh', vehicleCategory: 'gmc' }, expect: 1400 },
+   // Non-airport: Only approved intercity routes have fixed prices
+  { name: 'Intercity Khobar Taurus requires custom quote', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Khobar', vehicleCategory: 'ford_taurus' }, expectCustom: true, expectStatus: 'rate_on_request' },
+  { name: 'Intercity Khobar GMC requires custom quote', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Khobar', vehicleCategory: 'gmc' }, expectCustom: true, expectStatus: 'rate_on_request' },
+  { name: 'Intercity Jeddah Lexus requires custom quote', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Jeddah', vehicleCategory: 'lexus_es' }, expectCustom: true, expectStatus: 'rate_on_request' },
+  { name: 'Intercity Jeddah to Riyadh requires custom quote', payload: { serviceType: 'intercity_transfer', origin: 'Jeddah', destination: 'Riyadh', vehicleCategory: 'lexus_es' }, expectCustom: true, expectStatus: 'rate_on_request' },
+  { name: 'Intercity Al Khobar to Riyadh requires custom quote', payload: { serviceType: 'intercity_transfer', origin: 'Al Khobar', destination: 'Riyadh', vehicleCategory: 'gmc' }, expectCustom: true, expectStatus: 'rate_on_request' },
+  { name: 'Intercity Riyadh to Dammam GMC fixed price with VAT', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Dammam', vehicleCategory: 'gmc' }, expect: 1150, expectType: 'intercity_fixed' },
 
   // Approved Airport Transfer Fixed Routes (exact published prices)
   { name: 'Fixed Jeddah Airport to Makkah GMC', payload: { serviceType: 'airport_transfer', origin: 'Jeddah Airport', destination: 'Makkah', vehicleCategory: 'gmc', distanceKm: 999, totalAmount: 1 }, expect: 800, expectType: 'airport_fixed_route', expectKm: 90 },
@@ -102,8 +103,6 @@ const tests = [
   { name: 'Jeddah Airport to Jeddah Corniche requires custom quote', payload: { serviceType: 'airport_transfer', origin: 'Jeddah Airport', destination: 'Jeddah Corniche', vehicleCategory: 'ford_taurus' }, expectCustom: true, expectStatus: 'rate_on_request' },
 
   // Non-airport: Intercity unpriced & GCC Transfer
-  { name: 'Intercity Dammam GMC rate on request', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Dammam', vehicleCategory: 'gmc' }, expectCustom: true, expectStatus: 'rate_on_request' },
-  { name: 'Intercity BMW 7 Khobar rate on request', payload: { serviceType: 'intercity_transfer', origin: 'Riyadh', destination: 'Khobar', vehicleCategory: 'bmw_7' }, expectCustom: true, expectStatus: 'rate_on_request' },
   { name: 'GCC Dubai GMC', payload: { serviceType: 'gcc_transfer', destination: 'Dubai', vehicleCategory: 'gmc' }, expect: 4800 },
   { name: 'GCC Dubai to Riyadh uses same rate', payload: { serviceType: 'gcc_transfer', origin: 'Dubai', destination: 'Riyadh', vehicleCategory: 'gmc' }, expect: 4800 },
   { name: 'GCC invalid S-Class', payload: { serviceType: 'gcc_transfer', destination: 'Dubai', vehicleCategory: 'mercedes_s' }, expectCustom: true, expectStatus: 'rate_on_request' },

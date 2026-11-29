@@ -404,17 +404,6 @@ function hasPlace(value, name) {
   return String(value || '').toLowerCase().includes(String(name || '').toLowerCase());
 }
 
-function lookupIntercityPrice(vehicle, origin, destination) {
-  const table = INTERCITY_PRICES[vehicle.intercity];
-  if (!table) return null;
-  const ends = [origin, destination];
-  if (!ends.some((end) => hasPlace(end, 'riyadh'))) return null;
-  if (ends.some((end) => hasPlace(end, 'khobar'))) return table.Khobar;
-  if (ends.some((end) => hasPlace(end, 'jubail'))) return table.Jubail;
-  if (ends.some((end) => hasPlace(end, 'jeddah'))) return table.Jeddah;
-  return null;
-}
-
 function lookupGccPrice(vehicle, origin, destination) {
   if (!vehicle.gcc) return null;
   const ends = [origin, destination];

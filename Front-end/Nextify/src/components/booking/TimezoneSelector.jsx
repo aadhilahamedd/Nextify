@@ -26,7 +26,10 @@ export default function TimezoneSelector({
 
   useEffect(() => {
     const onDoc = (event) => {
-      if (!wrapRef.current?.contains(event.target)) setOpen(false);
+      if (!wrapRef.current?.contains(event.target)) {
+        setQuery('');
+        setOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('touchstart', onDoc);
@@ -39,11 +42,8 @@ export default function TimezoneSelector({
   useEffect(() => {
     if (open) {
       window.setTimeout(() => inputRef.current?.focus(), 0);
-    } else {
-      setQuery('');
     }
   }, [open]);
-
   return (
     <div className="book-picker" ref={wrapRef}>
       <button
@@ -51,7 +51,14 @@ export default function TimezoneSelector({
         className={`${className} book-picker-trigger`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+  if (open) {
+    setQuery('');
+    setOpen(false);
+  } else {
+    setOpen(true);
+  }
+}}
       >
         <span className="book-date-value" dir="ltr" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {formatTimezoneLabel(value)}
@@ -96,8 +103,9 @@ export default function TimezoneSelector({
                     type="button"
                     role="option"
                     aria-selected={active}
-                    onClick={() => {
+	            onClick={() => {
                       onChange(tz.id);
+                      setQuery('');
                       setOpen(false);
                     }}
                     style={{
