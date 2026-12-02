@@ -7,6 +7,7 @@ const TRACK_BOOKING_MAX = 5;
 const PAYMENT_CREATE_MAX = 20;
 const PAYMENT_VERIFY_MAX = 30;
 const PAYMENT_REFERENCE_MAX = 15;
+const REVIEW_SUBMIT_MAX = 5;
 
 const authLoginRegisterLimiter = rateLimit({
   windowMs: AUTH_WINDOW_MS,
@@ -80,6 +81,18 @@ const paymentReferenceLimiter = rateLimit({
   },
 });
 
+const reviewSubmitLimiter = rateLimit({
+  windowMs: AUTH_WINDOW_MS,
+  max: REVIEW_SUBMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many review submissions. Please try again later.',
+    errors: [],
+  },
+});
+
 module.exports = {
   AUTH_WINDOW_MS,
   AUTH_LOGIN_REGISTER_MAX,
@@ -88,10 +101,12 @@ module.exports = {
   PAYMENT_CREATE_MAX,
   PAYMENT_VERIFY_MAX,
   PAYMENT_REFERENCE_MAX,
+  REVIEW_SUBMIT_MAX,
   authLoginRegisterLimiter,
   authRefreshLimiter,
   trackBookingLimiter,
   paymentCreateLimiter,
   paymentVerifyLimiter,
   paymentReferenceLimiter,
+  reviewSubmitLimiter,
 };

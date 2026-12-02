@@ -261,7 +261,13 @@ exports.getAllPayments = async (req, res, next) => {
     const payments = await Payment.find()
       .populate('booking', 'bookingNumber customer bookingStatus isInternalPaymentTest')
       .sort({ createdAt: -1 });
-    return success(res, 200, 'Payments fetched', { payments });
+    // Exclude internal 1 SAR admin payment test records from the admin payment history list
+    const customerPayments = (payments || []).filter(
+      (item) =>
+        !item?.booking?.isInternalPaymentTest &&
+        !String(item?.bookingNumber || '').toUpperCase().startsWith('NXT-TEST-')
+    );
+    return success(res, 200, 'Payments fetched', { payments: customerPayments });
   } catch (err) {
     next(err);
   }

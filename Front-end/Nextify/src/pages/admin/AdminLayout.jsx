@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { to: '/admin/pricing', label: 'Pricing' },
   { to: '/admin/drivers', label: 'Drivers' },
   { to: '/admin/payments', label: 'Payments' },
+  { to: '/admin/reviews', label: 'Reviews' },
 ];
 
 function getValidAdminUser() {

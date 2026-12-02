@@ -34,7 +34,8 @@ export default function AdminBookings() {
 
     const response = await getBookingsAPI();
     if (response?.status === 200) {
-      setBookings(response.data || []);
+      const list = Array.isArray(response.data) ? response.data : [];
+      setBookings(list.filter((item) => !item?.isInternalPaymentTest));
     } else {
       setError(response?.response?.data?.message || response?.error || 'Failed to load bookings.');
     }
@@ -52,7 +53,9 @@ export default function AdminBookings() {
     Promise.all([getBookingsAPI(), getDriversAPI()]).then(([bookingsRes, driversRes]) => {
       if (cancelled) return;
       if (bookingsRes?.status === 200) {
-        const list = bookingsRes.data || [];
+        const list = (Array.isArray(bookingsRes.data) ? bookingsRes.data : []).filter(
+          (item) => !item?.isInternalPaymentTest
+        );
         setBookings(list);
         if (requestedBookingNumber) {
           const match = list.find((item) => item.bookingNumber === requestedBookingNumber);
