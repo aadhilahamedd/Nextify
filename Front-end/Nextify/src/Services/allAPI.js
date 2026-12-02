@@ -523,6 +523,47 @@ export const submitReviewAPI = async (reviewData) => {
   }
 };
 
+export const getAdminReviewsAPI = async (status = "all") => {
+  try {
+    const response = await commonAPI(
+      "GET",
+      `${serverURL}/api/reviews/admin?status=${encodeURIComponent(status)}`,
+      "",
+      getAuthHeaders()
+    );
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to load reviews");
+  }
+};
+
+export const approveReviewAPI = async (id) => {
+  try {
+    const response = await commonAPI("PATCH", `${serverURL}/api/reviews/${id}/approve`, {}, getAuthHeaders());
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to approve review");
+  }
+};
+
+export const setReviewVisibilityAPI = async (id, hidden) => {
+  try {
+    const response = await commonAPI("PATCH", `${serverURL}/api/reviews/${id}/visibility`, { hidden }, getAuthHeaders());
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to update review visibility");
+  }
+};
+
+export const rejectReviewAPI = async (id) => {
+  try {
+    const response = await commonAPI("DELETE", `${serverURL}/api/reviews/${id}`, undefined, getAuthHeaders());
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to reject review");
+  }
+};
+
 export const deleteCarAPI = async (id) => {
   try {
     const response = await commonAPI("DELETE", `${serverURL}/api/cars/${id}`, undefined, getAuthHeaders());

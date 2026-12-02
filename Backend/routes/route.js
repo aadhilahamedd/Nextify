@@ -22,6 +22,7 @@ const {
   paymentCreateLimiter,
   paymentVerifyLimiter,
   paymentReferenceLimiter,
+  reviewSubmitLimiter,
 } = require('../middleware/rateLimiters');
 const Settings = require('../models/Settings');
 const { DEFAULT_CONTACT } = require('../services/seedService');
@@ -114,9 +115,10 @@ router.use(whatsappRoutes);
 
 // ====== Reviews ======
 router.get('/api/reviews', reviewController.getReviews);
-router.post('/api/reviews', reviewController.createReview);
+router.post('/api/reviews', reviewSubmitLimiter, reviewController.createReview);
 router.get('/api/reviews/admin', jwtMiddleware, adminMiddleware, reviewController.listAdminReviews);
 router.patch('/api/reviews/:id/approve', jwtMiddleware, adminMiddleware, reviewController.approveReview);
+router.patch('/api/reviews/:id/visibility', jwtMiddleware, adminMiddleware, reviewController.setReviewVisibility);
 router.delete('/api/reviews/:id', jwtMiddleware, adminMiddleware, reviewController.rejectReview);
 
 // ====== Chat (FAQ/rules only — no OpenAI) ======

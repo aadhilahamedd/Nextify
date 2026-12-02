@@ -55,7 +55,7 @@ exports.getPublicPayBooking = async (req, res, next) => {
 
 exports.getBookings = async (req, res, next) => {
   try {
-    const bookings = await Booking.find().sort({ createdAt: -1 });
+    const bookings = await Booking.find({ isInternalPaymentTest: { $ne: true } }).sort({ createdAt: -1 });
     const normalized = bookings.map((b) => Booking.normalizeLegacy(b.toObject()));
     return success(res, 200, 'Bookings fetched', { bookings: normalized });
   } catch (err) {

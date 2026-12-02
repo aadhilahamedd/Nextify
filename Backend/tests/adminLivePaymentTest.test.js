@@ -469,6 +469,53 @@ async function run() {
       (err) => { if (err) throw err; }
     );
     assert.strictEqual(pubPayRes.statusCode, 403);
+
+    // Admin bookings list excludes internal payment test bookings
+    let bookingsListQuery = null;
+    Booking.find = (query) => {
+      bookingsListQuery = query;
+      return { sort: async () => [] };
+    };
+    const bookingsListRes = makeRes();
+    await bookingController.getBookings({}, bookingsListRes, (err) => { if (err) throw err; });
+    assert.strictEqual(bookingsListRes.statusCode, 200);
+    assert.deepStrictEqual(bookingsListQuery, { isInternalPaymentTest: { $ne: true } });
+
+    // Admin payments history excludes internal 1 SAR test payments while keeping real customer payments
+    const origPaymentFind = Payment.find;
+    try {
+      Payment.find = () => ({
+        populate() {
+          return {
+            sort: async () => [
+              {
+                _id: new mongoose.Types.ObjectId(),
+                bookingNumber: 'NXT-TEST-20261127-XYZ',
+                amount: 1,
+                currency: 'SAR',
+                status: 'PAID',
+                booking: { bookingNumber: 'NXT-TEST-20261127-XYZ', isInternalPaymentTest: true },
+              },
+              {
+                _id: new mongoose.Types.ObjectId(),
+                bookingNumber: 'NXT-20261128-REAL',
+                amount: 450,
+                currency: 'SAR',
+                status: 'PAID',
+                booking: { bookingNumber: 'NXT-20261128-REAL', isInternalPaymentTest: false },
+              },
+            ],
+          };
+        },
+      });
+      const paymentsListRes = makeRes();
+      await paymentController.getAllPayments({}, paymentsListRes, (err) => { if (err) throw err; });
+      assert.strictEqual(paymentsListRes.statusCode, 200);
+      assert.strictEqual(paymentsListRes.body?.data?.payments?.length, 1);
+      assert.strictEqual(paymentsListRes.body.data.payments[0].bookingNumber, 'NXT-20261128-REAL');
+    } finally {
+      Payment.find = origPaymentFind;
+    }
   });
 
   const failed = results.filter((r) => !r.ok);
