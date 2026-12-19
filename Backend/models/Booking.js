@@ -66,6 +66,7 @@ const bookingSchema = new mongoose.Schema(
     pricingType: { type: String, enum: ['fixed', 'custom_quote', ''], default: 'fixed' },
     customQuoteRequired: { type: Boolean, default: false },
     isInternalPaymentTest: { type: Boolean, default: false, index: true },
+    isAdminPaymentLink: { type: Boolean, default: false },
     pricingRuleId: { type: mongoose.Schema.Types.ObjectId, ref: 'PricingRule', default: null },
     pickup: { type: locationSchema, default: () => ({}) },
     destination: { type: locationSchema, default: () => ({}) },

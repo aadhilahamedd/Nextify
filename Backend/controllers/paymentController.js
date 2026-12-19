@@ -13,11 +13,18 @@ const { toCheckoutBooking, toPaymentConfirmationBooking } = require('../utils/ch
 const {
   CHECKOUT_UNAUTHORIZED_MESSAGE,
   authorizeBookingCheckout,
+  buildCheckoutPaymentUrl,
+  generateCheckoutToken,
   isValidObjectIdString,
 } = require('../utils/checkoutToken');
+const { frontendBaseUrl } = require('../config/publicUrls');
 
 const ADMIN_LIVE_TEST_AMOUNT_SAR = 1;
 const ADMIN_LIVE_TEST_CURRENCY = 'SAR';
+const ADMIN_PAYMENT_LINK_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours
+const ADMIN_PAYMENT_LINK_MIN_SAR = 1;
+const ADMIN_PAYMENT_LINK_MAX_SAR = 500000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 let adminLiveTestInFlight = null;
 
 function notifyWhatsAppPayment(result) {
@@ -259,7 +266,7 @@ exports.getPaymentByBooking = async (req, res, next) => {
 exports.getAllPayments = async (req, res, next) => {
   try {
     const payments = await Payment.find()
-      .populate('booking', 'bookingNumber customer bookingStatus isInternalPaymentTest')
+      .populate('booking', 'bookingNumber customer bookingStatus vehicle isInternalPaymentTest isAdminPaymentLink')
       .sort({ createdAt: -1 });
     // Exclude internal 1 SAR admin payment test records from the admin payment history list
     const customerPayments = (payments || []).filter(
@@ -426,6 +433,167 @@ exports.createAdminLivePaymentTest = async (req, res, next) => {
       result.reused ? 'Active 1 SAR LIVE payment test resumed' : '1 SAR LIVE payment test created',
       result
     );
+  } catch (err) {
+    next(err);
+  }
+};
+
+function sanitizeLinkField(value, maxLen) {
+  return String(value || '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+const ADMIN_PAYMENT_LINK_DUPLICATE_WINDOW_MS = 60 * 1000; // 60 seconds
+
+function normalizeAdminLinkPhone(rawPhone) {
+  const cleaned = sanitizeLinkField(rawPhone, 32);
+  let digits = cleaned.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 10 && digits.startsWith('05')) {
+    digits = `966${digits.slice(1)}`;
+  }
+  return {
+    normalized: digits ? `+${digits}` : '',
+    digits,
+  };
+}
+
+exports.createAdminPaymentLink = async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const parsedAmount = Number(body.amount);
+    if (
+      !Number.isFinite(parsedAmount)
+      || parsedAmount < ADMIN_PAYMENT_LINK_MIN_SAR
+      || parsedAmount > ADMIN_PAYMENT_LINK_MAX_SAR
+    ) {
+      return error(
+        res,
+        400,
+        `Amount must be a valid number between ${ADMIN_PAYMENT_LINK_MIN_SAR} and ${ADMIN_PAYMENT_LINK_MAX_SAR} SAR.`
+      );
+    }
+    const amountSar = Math.round(parsedAmount * 100) / 100;
+
+    const customerName = sanitizeLinkField(body.customerName, 100);
+    const customerEmail = sanitizeLinkField(body.customerEmail, 160).toLowerCase();
+    const { normalized: customerPhone, digits: phoneDigits } = normalizeAdminLinkPhone(body.customerPhone);
+    const vehicleName = sanitizeLinkField(body.vehicleName, 120);
+    const vehicleType = sanitizeLinkField(body.vehicleType, 80);
+    const notes = sanitizeLinkField(body.notes, 300);
+    const rawCarId = body.vehicleCarId;
+    const vehicleCarId =
+      rawCarId !== undefined && rawCarId !== null && rawCarId !== '' && Number.isInteger(Number(rawCarId)) && Number(rawCarId) > 0
+        ? Number(rawCarId)
+        : null;
+
+    if (customerName.length < 2) {
+      return error(res, 400, 'Customer name is required (at least 2 characters).');
+    }
+    if (!EMAIL_RE.test(customerEmail)) {
+      return error(res, 400, 'A valid customer email address is required.');
+    }
+    if (phoneDigits.length < 8 || phoneDigits.length > 15) {
+      return error(res, 400, 'A valid customer phone number is required.');
+    }
+    if (vehicleName.length < 2) {
+      return error(res, 400, 'Car details are required (at least 2 characters).');
+    }
+
+    // Prevent accidental rapid duplicate link creation for the same customer/amount/vehicle
+    if (typeof Booking.findOne === 'function') {
+      const recentCutoff = new Date(Date.now() - ADMIN_PAYMENT_LINK_DUPLICATE_WINDOW_MS);
+      const duplicate = await Booking.findOne({
+        isAdminPaymentLink: true,
+        paymentStatus: 'PENDING',
+        'customer.email': customerEmail,
+        'customer.mobile': customerPhone,
+        'vehicle.name': vehicleName,
+        quotedPrice: amountSar,
+        createdAt: { $gte: recentCutoff },
+      });
+      if (duplicate) {
+        return error(
+          res,
+          409,
+          'A matching payment link was just generated. Please check Recent Payments or wait a minute before creating another.'
+        );
+      }
+    }
+
+    const bookingNumber = generateBookingNumber();
+    const issued = generateCheckoutToken({ ttlMs: ADMIN_PAYMENT_LINK_TTL_MS });
+    const pickupDateTime = new Date(Date.now() + 2 * 60 * 60 * 1000);
+
+    const booking = new Booking({
+      bookingNumber,
+      customer: {
+        name: customerName,
+        email: customerEmail,
+        mobile: customerPhone,
+      },
+      serviceType: 'chauffeur',
+      origin: notes || 'WhatsApp Booking',
+      destinationText: '',
+      vehicleCategory: vehicleType,
+      quotedPrice: amountSar,
+      pricingType: 'fixed',
+      customQuoteRequired: false,
+      isInternalPaymentTest: false,
+      isAdminPaymentLink: true,
+      pickup: { address: notes || 'WhatsApp Booking' },
+      destination: { address: '' },
+      schedule: { pickupDateTime },
+      bookingTimezone: 'Asia/Riyadh',
+      vehicle: {
+        carId: vehicleCarId,
+        name: vehicleName,
+        type: vehicleType,
+      },
+      vehicleName,
+      pricing: {
+        basePrice: amountSar,
+        totalAmount: amountSar,
+        currency: 'SAR',
+        breakdown: {
+          pricingType: 'fixed',
+          source: 'admin_payment_link',
+        },
+      },
+      paymentStatus: 'PENDING',
+      bookingStatus: 'PAYMENT_PENDING',
+      specialRequests: notes || 'WhatsApp booking — payment link generated by admin.',
+      checkoutTokenHash: issued.tokenHash,
+      checkoutTokenExpiresAt: issued.expiresAt,
+    });
+
+    await booking.save();
+
+    let checkoutResult;
+    try {
+      checkoutResult = await paymentService.createOrReuseCheckout(booking);
+    } catch (checkoutErr) {
+      if (typeof Booking.deleteOne === 'function' && booking._id) {
+        await Booking.deleteOne({
+          _id: booking._id,
+          isAdminPaymentLink: true,
+          paymentStatus: 'PENDING',
+        }).catch(() => {});
+      }
+      throw checkoutErr;
+    }
+
+    const paymentUrl = buildCheckoutPaymentUrl(frontendBaseUrl(), booking._id, issued.rawToken);
+
+    return success(res, 201, 'Payment link generated successfully', {
+      paymentUrl,
+      expiresAt: issued.expiresAt,
+      booking: checkoutResult.booking?.toPublicJSON ? checkoutResult.booking.toPublicJSON() : booking.toPublicJSON(),
+      payment: paymentService.toSafePayment(checkoutResult.payment),
+    });
   } catch (err) {
     next(err);
   }

@@ -111,6 +111,7 @@ router.get('/api/payments/booking/:bookingId', jwtMiddleware, adminMiddleware, p
 router.get('/api/payments', jwtMiddleware, adminMiddleware, paymentController.getAllPayments);
 router.get('/api/admin/payments/live-test', jwtMiddleware, adminMiddleware, paymentController.getAdminLivePaymentTestStatus);
 router.post('/api/admin/payments/live-test', paymentCreateLimiter, jwtMiddleware, adminMiddleware, paymentController.createAdminLivePaymentTest);
+router.post('/api/admin/payments/link', paymentCreateLimiter, jwtMiddleware, adminMiddleware, paymentController.createAdminPaymentLink);
 router.use(whatsappRoutes);
 
 // ====== Reviews ======

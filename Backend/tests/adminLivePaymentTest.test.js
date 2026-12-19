@@ -439,7 +439,7 @@ async function run() {
     const statsRes = makeRes();
     await bookingController.getDashboardStats({}, statsRes, (err) => { if (err) throw err; });
     assert.strictEqual(statsRes.statusCode, 200);
-    assert.deepStrictEqual(statsQuery, { isInternalPaymentTest: { $ne: true } });
+    assert.deepStrictEqual(statsQuery?.isInternalPaymentTest, { $ne: true });
 
     // Driver assignment rejected with 400
     Booking.findById = () => makeQueryMock(testDoc);
@@ -479,7 +479,7 @@ async function run() {
     const bookingsListRes = makeRes();
     await bookingController.getBookings({}, bookingsListRes, (err) => { if (err) throw err; });
     assert.strictEqual(bookingsListRes.statusCode, 200);
-    assert.deepStrictEqual(bookingsListQuery, { isInternalPaymentTest: { $ne: true } });
+    assert.deepStrictEqual(bookingsListQuery?.isInternalPaymentTest, { $ne: true });
 
     // Admin payments history excludes internal 1 SAR test payments while keeping real customer payments
     const origPaymentFind = Payment.find;

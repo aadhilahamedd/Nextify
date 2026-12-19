@@ -373,6 +373,15 @@ export const startAdminLivePaymentTestAPI = async () => {
   }
 };
 
+export const createAdminPaymentLinkAPI = async (payload) => {
+  try {
+    const response = await commonAPI("POST", `${serverURL}/api/admin/payments/link`, payload, getAuthHeaders());
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to generate payment link");
+  }
+};
+
 // ====== DRIVERS ======
 export const getDriversAPI = async () => {
   try {
