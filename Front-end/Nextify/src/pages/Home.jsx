@@ -6,7 +6,7 @@ import { getCarsAPI, getPricingRulesAPI } from '../Services/allAPI'
 import ServiceRates from '../components/pricing/ServiceRates'
 import VipAmenitiesSection from '../components/VipAmenitiesSection'
 import ClientSection from '../components/ClientSection'
-import AboutReviews from '../components/AboutReviews'
+import CustomerReviewsSection from '../components/CustomerReviewsSection'
 import { COMPANY } from '../utils/company'
 import { COMPANY_PHONE, getWhatsAppUrl } from '../utils/whatsapp'
 import { formatCarDayPriceForLang } from '../i18n/format'
@@ -427,11 +427,12 @@ function Home() {
                   }}
                 />
               </div>
-              <AboutReviews />
             </div>
           </div>
         </Container>
       </section>
+
+      <CustomerReviewsSection />
 
     {/* Events & Testimonial Section */}
     <section className="py-5" style={{ backgroundColor: '#000000', color: 'white' }}>

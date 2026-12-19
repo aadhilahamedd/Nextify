@@ -38,7 +38,7 @@ exports.getPublicPayBooking = async (req, res, next) => {
     }
     // Lean + no populate: avoid accidental driver/customer leakage via refs.
     const booking = await Booking.findById(req.params.id).select(
-      '_id bookingNumber user serviceType vehicle vehicleName quotedPrice pricing paymentStatus bookingStatus customQuoteRequired isInternalPaymentTest +checkoutTokenHash +checkoutTokenExpiresAt'
+      '_id bookingNumber user serviceType vehicle vehicleName quotedPrice pricing paymentStatus bookingStatus customQuoteRequired isInternalPaymentTest isAdminPaymentLink +checkoutTokenHash +checkoutTokenExpiresAt'
     ).lean();
     if (booking?.isInternalPaymentTest) {
       return error(res, 403, CHECKOUT_UNAUTHORIZED_MESSAGE);
@@ -53,9 +53,14 @@ exports.getPublicPayBooking = async (req, res, next) => {
   }
 };
 
+const VISIBLE_ADMIN_BOOKINGS_FILTER = {
+  isInternalPaymentTest: { $ne: true },
+  $nor: [{ isAdminPaymentLink: true, paymentStatus: { $nin: ['PAID', 'paid'] } }],
+};
+
 exports.getBookings = async (req, res, next) => {
   try {
-    const bookings = await Booking.find().sort({ createdAt: -1 });
+    const bookings = await Booking.find(VISIBLE_ADMIN_BOOKINGS_FILTER).sort({ createdAt: -1 });
     const normalized = bookings.map((b) => Booking.normalizeLegacy(b.toObject()));
     return success(res, 200, 'Bookings fetched', { bookings: normalized });
   } catch (err) {
@@ -299,7 +304,7 @@ exports.deleteBooking = async (req, res, next) => {
 
 exports.getDashboardStats = async (req, res, next) => {
   try {
-    const bookings = await Booking.find({ isInternalPaymentTest: { $ne: true } });
+    const bookings = await Booking.find(VISIBLE_ADMIN_BOOKINGS_FILTER);
     const stats = {
       totalBookings: bookings.length,
       pendingBookings: bookings.filter((b) =>

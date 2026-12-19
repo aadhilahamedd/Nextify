@@ -389,19 +389,21 @@
 }
 
 .fleet-card .lux-btn {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  color: #fff;
-  box-shadow: none;
+  background: #ffffff;
+  border: 1px solid #ffffff;
+  color: #0a0a0a;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.22);
 }
 
 .fleet-card .lux-btn:hover,
 .fleet-card .lux-btn:focus {
-  color: #fff;
-  background: transparent;
-  border-color: #fff;
+  color: #0a0a0a;
+  background: #f0f0f0;
+  border-color: #ffffff;
   filter: none;
-  box-shadow: none;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(255, 255, 255, 0.34);
 }
 .lux-btn-lg {
   width: 100%;

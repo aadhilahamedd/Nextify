@@ -22,6 +22,7 @@ const {
   paymentCreateLimiter,
   paymentVerifyLimiter,
   paymentReferenceLimiter,
+  reviewSubmitLimiter,
 } = require('../middleware/rateLimiters');
 const Settings = require('../models/Settings');
 const { DEFAULT_CONTACT } = require('../services/seedService');
@@ -110,13 +111,15 @@ router.get('/api/payments/booking/:bookingId', jwtMiddleware, adminMiddleware, p
 router.get('/api/payments', jwtMiddleware, adminMiddleware, paymentController.getAllPayments);
 router.get('/api/admin/payments/live-test', jwtMiddleware, adminMiddleware, paymentController.getAdminLivePaymentTestStatus);
 router.post('/api/admin/payments/live-test', paymentCreateLimiter, jwtMiddleware, adminMiddleware, paymentController.createAdminLivePaymentTest);
+router.post('/api/admin/payments/link', paymentCreateLimiter, jwtMiddleware, adminMiddleware, paymentController.createAdminPaymentLink);
 router.use(whatsappRoutes);
 
 // ====== Reviews ======
 router.get('/api/reviews', reviewController.getReviews);
-router.post('/api/reviews', reviewController.createReview);
+router.post('/api/reviews', reviewSubmitLimiter, reviewController.createReview);
 router.get('/api/reviews/admin', jwtMiddleware, adminMiddleware, reviewController.listAdminReviews);
 router.patch('/api/reviews/:id/approve', jwtMiddleware, adminMiddleware, reviewController.approveReview);
+router.patch('/api/reviews/:id/visibility', jwtMiddleware, adminMiddleware, reviewController.setReviewVisibility);
 router.delete('/api/reviews/:id', jwtMiddleware, adminMiddleware, reviewController.rejectReview);
 
 // ====== Chat (FAQ/rules only — no OpenAI) ======

@@ -162,7 +162,7 @@ function MockPaymentCheckout() {
         sessionStorage.setItem('nextify_pending_booking', JSON.stringify(current));
       } catch { /* ignore quota */ }
 
-      if (TEMP_WHATSAPP_BOOKING_INSTEAD_OF_MOYASAR) {
+      if (TEMP_WHATSAPP_BOOKING_INSTEAD_OF_MOYASAR && !current.isAdminPaymentLink) {
         if (whatsappRedirected.current) return;
         whatsappRedirected.current = true;
         const message = buildWhatsAppConfirmationMessage({ booking: current });

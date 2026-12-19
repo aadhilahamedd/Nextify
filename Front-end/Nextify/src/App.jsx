@@ -11,6 +11,7 @@ import AdminFleet from './pages/admin/AdminFleet'
 import AdminPricing from './pages/admin/AdminPricing'
 import AdminDrivers from './pages/admin/AdminDrivers'
 import AdminPayments from './pages/admin/AdminPayments'
+import AdminReviews from './pages/admin/AdminReviews'
 import Pnf from './components/Pnf'
 import Header from './components/Header'
 import Footer from './components/Footer'
@@ -77,6 +78,7 @@ function App() {
           <Route path="pricing" element={<AdminPricing />} />
           <Route path="drivers" element={<AdminDrivers />} />
           <Route path="payments" element={<AdminPayments />} />
+          <Route path="reviews" element={<AdminReviews />} />
         </Route>
         <Route path="/about" element={<About />} />
         <Route path="/carlist" element={<Carlist />} />

@@ -373,6 +373,15 @@ export const startAdminLivePaymentTestAPI = async () => {
   }
 };
 
+export const createAdminPaymentLinkAPI = async (payload) => {
+  try {
+    const response = await commonAPI("POST", `${serverURL}/api/admin/payments/link`, payload, getAuthHeaders());
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to generate payment link");
+  }
+};
+
 // ====== DRIVERS ======
 export const getDriversAPI = async () => {
   try {
@@ -520,6 +529,47 @@ export const submitReviewAPI = async (reviewData) => {
     return unwrap(response);
   } catch (err) {
     return handleError(err, "Failed to add review");
+  }
+};
+
+export const getAdminReviewsAPI = async (status = "all") => {
+  try {
+    const response = await commonAPI(
+      "GET",
+      `${serverURL}/api/reviews/admin?status=${encodeURIComponent(status)}`,
+      "",
+      getAuthHeaders()
+    );
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to load reviews");
+  }
+};
+
+export const approveReviewAPI = async (id) => {
+  try {
+    const response = await commonAPI("PATCH", `${serverURL}/api/reviews/${id}/approve`, {}, getAuthHeaders());
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to approve review");
+  }
+};
+
+export const setReviewVisibilityAPI = async (id, hidden) => {
+  try {
+    const response = await commonAPI("PATCH", `${serverURL}/api/reviews/${id}/visibility`, { hidden }, getAuthHeaders());
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to update review visibility");
+  }
+};
+
+export const rejectReviewAPI = async (id) => {
+  try {
+    const response = await commonAPI("DELETE", `${serverURL}/api/reviews/${id}`, undefined, getAuthHeaders());
+    return unwrap(response);
+  } catch (err) {
+    return handleError(err, "Failed to reject review");
   }
 };
 

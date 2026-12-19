@@ -27,6 +27,7 @@ function toCheckoutBooking(booking) {
     bookingStatus: doc.bookingStatus,
     customQuoteRequired: Boolean(doc.customQuoteRequired),
     ...(doc.isInternalPaymentTest ? { isInternalPaymentTest: true } : {}),
+    ...(doc.isAdminPaymentLink ? { isAdminPaymentLink: true } : {}),
   };
 }
 
