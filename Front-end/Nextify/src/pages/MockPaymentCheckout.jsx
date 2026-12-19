@@ -94,6 +94,14 @@ function MockPaymentCheckout() {
   const whatsappRedirected = useRef(false);
   const checkoutStartedFor = useRef(null);
   const bootstrapped = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const targetBookingId = queryBookingId || booking?._id || '';
   const hasValidQueryBookingId = !queryBookingId || /^[a-fA-F0-9]{24}$/.test(queryBookingId);
@@ -138,7 +146,6 @@ function MockPaymentCheckout() {
 
   useEffect(() => {
     if (bootstrapped.current) return;
-    let cancelled = false;
 
     // Always strip any `#ct=` fragment immediately; only persist when queryBookingId is valid.
     const fragmentToken = consumeCheckoutTokenFromHash(queryBookingId || '');
@@ -174,7 +181,7 @@ function MockPaymentCheckout() {
       }
 
       createPaymentAPI(current._id, checkoutToken, CHECKOUT_CONFIG.mode).then((res) => {
-        if (cancelled) return;
+        if (!mountedRef.current) return;
         if (res?.status === 200 || res?.status === 201) {
           const paidBooking = res.data?.booking;
           if (paidBooking?._id) setBooking((prev) => ({ ...prev, ...paidBooking }));
@@ -198,11 +205,11 @@ function MockPaymentCheckout() {
       });
     };
 
-    // Explicit bookingId (retry) always wins over stale session state.
+    // Explicit bookingId (retry or admin payment link) always wins over stale session state.
     if (queryBookingId) {
       bootstrapped.current = true;
       if (!/^[a-fA-F0-9]{24}$/.test(queryBookingId)) {
-        return () => { cancelled = true; };
+        return;
       }
 
       const retryToken = fragmentToken || resolveCheckoutToken({
@@ -212,11 +219,11 @@ function MockPaymentCheckout() {
       });
 
       if (!retryToken && !hasAuthSession()) {
-        return () => { cancelled = true; };
+        return;
       }
 
       getPublicPayBookingAPI(queryBookingId, retryToken).then((res) => {
-        if (cancelled) return;
+        if (!mountedRef.current) return;
         const fetched = res.data?.booking;
         if ((res?.status === 200 || res?.status === 201) && fetched?._id) {
           setBooking(fetched);
@@ -225,17 +232,16 @@ function MockPaymentCheckout() {
           setError(res?.data?.message || res?.error || 'Could not load this booking');
         }
       });
-      return () => { cancelled = true; };
+      return;
     }
 
     if (booking?._id) {
       bootstrapped.current = true;
       startCheckout(booking);
-      return () => { cancelled = true; };
+      return;
     }
 
     navigate('/booking');
-    return () => { cancelled = true; };
   }, [booking, location.state, navigate, queryBookingId]);
 
   useEffect(() => {
@@ -323,13 +329,15 @@ function MockPaymentCheckout() {
   const serviceLabel = translateService(booking.serviceType, t) || SERVICE_LABELS[booking.serviceType] || booking.serviceType;
   const vehicleLabel = booking.vehicle?.name || booking.vehicleName || '—';
   const amount = booking.pricing?.totalAmount ?? booking.quotedPrice ?? checkout?.amount;
-  const subtitle = !isMoyasar
+  const subtitle = checkout?.provider === 'mock'
     ? t('payment.demo')
-    : moyasarKeyMode === 'live'
-      ? t('payment.moyasarLive')
-      : moyasarKeyMode === 'test'
-        ? t('payment.moyasar')
-        : t('payment.unavailable');
+    : !checkout
+      ? (displayError ? t('payment.unavailable') : t('payment.loading'))
+      : moyasarKeyMode === 'live'
+        ? t('payment.moyasarLive')
+        : moyasarKeyMode === 'test'
+          ? t('payment.moyasar')
+          : t('payment.unavailable');
 
   return (
     <div style={{ backgroundColor: '#0a0a0a', minHeight: '100vh', paddingTop: 120, paddingBottom: 80, color: 'white' }}>
