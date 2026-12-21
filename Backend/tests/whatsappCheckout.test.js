@@ -22,6 +22,15 @@ const {
 } = require('../utils/checkoutToken');
 const { phonesMatch } = require('../utils/phoneMatch');
 
+function futureLocalDate(daysAhead = 7) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 function makeQuery(doc) {
   return {
     select() {
@@ -120,7 +129,7 @@ async function run() {
         destination: 'Makkah',
         vehicleCategory: 'ford_taurus',
         vehicleName: 'Ford Taurus',
-        date: '2026-12-20',
+        date: futureLocalDate(7),
         time: '15:00',
         passengers: 2,
         luggage: 1,
@@ -163,7 +172,7 @@ async function run() {
         vehicleCategory: 'mercedes_s',
         vehicleName: 'Mercedes S-Class',
         durationType: 'half_day',
-        date: '2026-12-20',
+        date: futureLocalDate(7),
         time: '15:00',
         passengers: 2,
         customerName: 'WA Custom Quote',
@@ -536,7 +545,7 @@ async function run() {
         destination: 'Makkah',
         vehicleCategory: 'ford_taurus',
         vehicleName: 'Ford Taurus',
-        date: '2026-12-20',
+        date: futureLocalDate(7),
         time: '15:00',
         passengers: 1,
         luggage: 1,
@@ -642,7 +651,7 @@ async function run() {
         destination: 'Makkah',
         vehicleCategory: 'ford_taurus',
         vehicleName: 'Ford Taurus',
-        date: '2026-12-20',
+        date: futureLocalDate(7),
         time: '15:00',
         passengers: 1,
         luggage: 0,

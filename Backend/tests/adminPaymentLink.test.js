@@ -150,16 +150,17 @@ async function run() {
     assert.strictEqual(forgedRes.statusCode, 403);
   });
 
-  await check('2. Validation rejects invalid amount (<=0, >500000, NaN), email, phone, name, or car details with 400', async () => {
+  await check('2. Validation rejects invalid amount (<=0, >500000, NaN) and invalid non-empty optional fields with 400', async () => {
     const invalidPayloads = [
-      { amount: 0, customerName: 'Ali', customerEmail: 'ali@example.com', customerPhone: '+966551234567', vehicleName: 'GMC Yukon' },
-      { amount: -50, customerName: 'Ali', customerEmail: 'ali@example.com', customerPhone: '+966551234567', vehicleName: 'GMC Yukon' },
-      { amount: 500001, customerName: 'Ali', customerEmail: 'ali@example.com', customerPhone: '+966551234567', vehicleName: 'GMC Yukon' },
-      { amount: 'abc', customerName: 'Ali', customerEmail: 'ali@example.com', customerPhone: '+966551234567', vehicleName: 'GMC Yukon' },
-      { amount: 500, customerName: 'A', customerEmail: 'ali@example.com', customerPhone: '+966551234567', vehicleName: 'GMC Yukon' },
-      { amount: 500, customerName: 'Ali', customerEmail: 'not-an-email', customerPhone: '+966551234567', vehicleName: 'GMC Yukon' },
-      { amount: 500, customerName: 'Ali', customerEmail: 'ali@example.com', customerPhone: '123', vehicleName: 'GMC Yukon' },
-      { amount: 500, customerName: 'Ali', customerEmail: 'ali@example.com', customerPhone: '+966551234567', vehicleName: '' },
+      { amount: 0 },
+      { amount: -50 },
+      { amount: 500001 },
+      { amount: 'abc' },
+      { amount: 500, customerName: 'A' },
+      { amount: 500, customerEmail: 'not-an-email' },
+      { amount: 500, customerPhone: '123' },
+      { amount: 500, customerPhone: '12345678901234567890' },
+      { amount: 500, vehicleName: 'X' },
     ];
 
     for (const body of invalidPayloads) {
@@ -167,6 +168,57 @@ async function run() {
       await paymentController.createAdminPaymentLink({ body }, res, (err) => { if (err) throw err; });
       assert.strictEqual(res.statusCode, 400, `Expected 400 for ${JSON.stringify(body)}`);
     }
+  });
+
+  await check('2b. Payment link succeeds with amount only and when each optional field is omitted independently', async () => {
+    process.env.PAYMENT_PROVIDER = 'mock';
+    process.env.FRONTEND_URL = 'https://www.nextifylimo.com';
+
+    let savedBooking = null;
+    Booking.findOne = async () => null;
+    Booking.prototype.save = async function saveStub() {
+      if (!this._id) this._id = new mongoose.Types.ObjectId();
+      savedBooking = this;
+      return this;
+    };
+    Booking.findById = async () => savedBooking;
+    Booking.findOneAndUpdate = async () => savedBooking;
+    Payment.findOne = () => makeQueryMock(null);
+    Payment.create = async (doc) => ({
+      _id: new mongoose.Types.ObjectId(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...doc,
+    });
+
+    const cases = [
+      { label: 'amount only', body: { amount: 250 } },
+      { label: 'empty optional strings', body: { amount: 300, customerName: '', customerEmail: '', customerPhone: '', vehicleName: '', notes: '' } },
+      { label: 'omitted name only', body: { amount: 400, customerEmail: 'guest@example.com', customerPhone: '+966551234567', vehicleName: 'Lexus ES 350' } },
+      { label: 'omitted email only', body: { amount: 450, customerName: 'Omar', customerPhone: '+966551234567', vehicleName: 'Lexus ES 350' } },
+      { label: 'omitted phone only', body: { amount: 500, customerName: 'Omar', customerEmail: 'omar@example.com', vehicleName: 'Lexus ES 350' } },
+      { label: 'omitted vehicle only', body: { amount: 550, customerName: 'Omar', customerEmail: 'omar@example.com', customerPhone: '+966551234567' } },
+    ];
+
+    for (const tc of cases) {
+      savedBooking = null;
+      const res = makeRes();
+      await paymentController.createAdminPaymentLink({ body: tc.body }, res, (err) => { if (err) throw err; });
+      assert.strictEqual(res.statusCode, 201, `Expected 201 for ${tc.label}, got ${res.statusCode}: ${JSON.stringify(res.body)}`);
+      assert.strictEqual(savedBooking.isAdminPaymentLink, true);
+      assert.strictEqual(savedBooking.pricing.totalAmount, tc.body.amount);
+      assert.ok(res.body?.data?.paymentUrl?.includes('#ct='));
+    }
+
+    // Verify amount-only fallback labels do not weaken Mongoose required fields
+    savedBooking = null;
+    const onlyAmountRes = makeRes();
+    await paymentController.createAdminPaymentLink({ body: { amount: 150 } }, onlyAmountRes, (err) => { if (err) throw err; });
+    assert.strictEqual(onlyAmountRes.statusCode, 201);
+    assert.strictEqual(savedBooking.customer.name, 'WhatsApp Customer');
+    assert.strictEqual(savedBooking.customer.email, 'whatsapp-link@nextifylimo.invalid');
+    assert.strictEqual(savedBooking.customer.mobile, 'N/A');
+    assert.strictEqual(savedBooking.vehicle.name, 'Unspecified Vehicle');
   });
 
   await check('3. Valid admin request creates booking, pending payment, 48h hashed token, normalizes Saudi phone, and omits token hash from response', async () => {

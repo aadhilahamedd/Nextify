@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createAdminPaymentLinkAPI, getCarsAPI, getPaymentsAPI } from '../../Services/allAPI';
 import { PAYMENT_STATUS_COLORS, formatDate, refreshBtnStyle, sectionCardStyle } from './adminHelpers';
+import { buildCustomerWhatsAppUrl, validateAdminPaymentLinkForm } from './adminPaymentLinkHelpers';
 
 const SAR_TO_USD_RATE = 3.75;
 
@@ -52,32 +53,6 @@ function isInternalTestPayment(payment) {
   if (!payment) return false;
   if (payment.booking?.isInternalPaymentTest) return true;
   return String(payment.bookingNumber || '').toUpperCase().startsWith('NXT-TEST-');
-}
-
-function normalizeWhatsAppPhone(rawPhone) {
-  let digits = String(rawPhone || '').replace(/\D/g, '');
-  if (digits.startsWith('00')) digits = digits.slice(2);
-  if (digits.length === 10 && digits.startsWith('05')) {
-    digits = `966${digits.slice(1)}`;
-  }
-  return digits;
-}
-
-function buildCustomerWhatsAppUrl({ phone, customerName, bookingNumber, vehicleName, amount, paymentUrl }) {
-  const digits = normalizeWhatsAppPhone(phone);
-  const lines = [
-    `Hello ${customerName},`,
-    '',
-    'Thank you for booking with Nextify Limo.',
-    `Booking Reference: ${bookingNumber}`,
-    `Vehicle: ${vehicleName}`,
-    `Amount Due: SAR ${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`,
-    '',
-    'Please complete your secure online payment using the link below:',
-    paymentUrl,
-  ];
-  const encoded = encodeURIComponent(lines.join('\n'));
-  return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }
 
 export default function AdminPayments() {
@@ -167,39 +142,15 @@ export default function AdminPayments() {
     if (submitting) return;
     setFormError('');
 
-    const parsedAmount = Number(form.amount);
-    if (!Number.isFinite(parsedAmount) || parsedAmount < 1 || parsedAmount > 500000) {
-      setFormError('Please enter a valid amount between 1 and 500,000 SAR.');
-      return;
-    }
-    if (form.customerName.trim().length < 2) {
-      setFormError('Please enter the customer name.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.customerEmail.trim())) {
-      setFormError('Please enter a valid customer email address.');
-      return;
-    }
-    if (form.customerPhone.replace(/\D/g, '').length < 8) {
-      setFormError('Please enter a valid customer phone / WhatsApp number.');
-      return;
-    }
-    if (form.vehicleName.trim().length < 2) {
-      setFormError('Please select a vehicle or enter car details.');
+    const validation = validateAdminPaymentLinkForm(form);
+    if (!validation.ok) {
+      setFormError(validation.error);
       return;
     }
 
+    const { payload } = validation;
     setSubmitting(true);
-    const res = await createAdminPaymentLinkAPI({
-      amount: parsedAmount,
-      customerName: form.customerName.trim(),
-      customerEmail: form.customerEmail.trim(),
-      customerPhone: form.customerPhone.trim(),
-      vehicleName: form.vehicleName.trim(),
-      vehicleType: form.vehicleType.trim(),
-      vehicleCarId: form.vehicleCarId ? Number(form.vehicleCarId) : undefined,
-      notes: form.notes.trim(),
-    });
+    const res = await createAdminPaymentLinkAPI(payload);
     setSubmitting(false);
 
     if (res?.status === 200 || res?.status === 201) {
@@ -207,10 +158,10 @@ export default function AdminPayments() {
         paymentUrl: res.data?.paymentUrl || '',
         expiresAt: res.data?.expiresAt || null,
         bookingNumber: res.data?.booking?.bookingNumber || res.data?.payment?.bookingNumber || '',
-        amount: res.data?.payment?.amount ?? parsedAmount,
-        customerName: form.customerName.trim(),
-        customerPhone: form.customerPhone.trim(),
-        vehicleName: form.vehicleName.trim(),
+        amount: res.data?.payment?.amount ?? payload.amount,
+        customerName: payload.customerName,
+        customerPhone: payload.customerPhone,
+        vehicleName: payload.vehicleName,
       });
       setCopied(false);
       fetchAll();
@@ -339,7 +290,11 @@ export default function AdminPayments() {
                     marginBottom: '16px',
                   }}
                 >
-                  Payment link generated for <strong>{generated.customerName}</strong> ({generated.bookingNumber}) — <strong>SAR {generated.amount}</strong>.
+                  {generated.customerName ? (
+                    <>Payment link generated for <strong>{generated.customerName}</strong> ({generated.bookingNumber}) — <strong>SAR {generated.amount}</strong>.</>
+                  ) : (
+                    <>Payment link generated ({generated.bookingNumber}) — <strong>SAR {generated.amount}</strong>.</>
+                  )}
                 </div>
 
                 <div style={{ marginBottom: '14px' }}>
@@ -426,11 +381,10 @@ export default function AdminPayments() {
                   </div>
 
                   <div>
-                    <label htmlFor="plink-name" style={labelStyle}>Customer Name *</label>
+                    <label htmlFor="plink-name" style={labelStyle}>Customer Name (optional)</label>
                     <input
                       id="plink-name"
                       type="text"
-                      required
                       maxLength={100}
                       value={form.customerName}
                       onChange={(e) => setForm({ ...form, customerName: e.target.value })}
@@ -440,11 +394,10 @@ export default function AdminPayments() {
                   </div>
 
                   <div>
-                    <label htmlFor="plink-email" style={labelStyle}>Customer Email *</label>
+                    <label htmlFor="plink-email" style={labelStyle}>Customer Email (optional)</label>
                     <input
                       id="plink-email"
                       type="email"
-                      required
                       maxLength={160}
                       value={form.customerEmail}
                       onChange={(e) => setForm({ ...form, customerEmail: e.target.value })}
@@ -454,11 +407,10 @@ export default function AdminPayments() {
                   </div>
 
                   <div>
-                    <label htmlFor="plink-phone" style={labelStyle}>Customer Phone (WhatsApp) *</label>
+                    <label htmlFor="plink-phone" style={labelStyle}>Customer Phone / WhatsApp (optional)</label>
                     <input
                       id="plink-phone"
                       type="tel"
-                      required
                       maxLength={32}
                       value={form.customerPhone}
                       onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
@@ -488,11 +440,10 @@ export default function AdminPayments() {
                 )}
 
                 <div style={{ marginTop: '14px' }}>
-                  <label htmlFor="plink-car" style={labelStyle}>Car Details *</label>
+                  <label htmlFor="plink-car" style={labelStyle}>Car Details (optional)</label>
                   <input
                     id="plink-car"
                     type="text"
-                    required
                     maxLength={120}
                     value={form.vehicleName}
                     onChange={(e) => setForm({ ...form, vehicleName: e.target.value })}

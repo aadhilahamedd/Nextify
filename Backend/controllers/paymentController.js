@@ -447,6 +447,10 @@ function sanitizeLinkField(value, maxLen) {
 }
 
 const ADMIN_PAYMENT_LINK_DUPLICATE_WINDOW_MS = 60 * 1000; // 60 seconds
+const ADMIN_PAYMENT_LINK_DEFAULT_CUSTOMER_NAME = 'WhatsApp Customer';
+const ADMIN_PAYMENT_LINK_DEFAULT_CUSTOMER_EMAIL = 'whatsapp-link@nextifylimo.invalid';
+const ADMIN_PAYMENT_LINK_DEFAULT_CUSTOMER_PHONE = 'N/A';
+const ADMIN_PAYMENT_LINK_DEFAULT_VEHICLE_NAME = 'Unspecified Vehicle';
 
 function normalizeAdminLinkPhone(rawPhone) {
   const cleaned = sanitizeLinkField(rawPhone, 32);
@@ -456,6 +460,7 @@ function normalizeAdminLinkPhone(rawPhone) {
     digits = `966${digits.slice(1)}`;
   }
   return {
+    raw: cleaned,
     normalized: digits ? `+${digits}` : '',
     digits,
   };
@@ -480,7 +485,7 @@ exports.createAdminPaymentLink = async (req, res, next) => {
 
     const customerName = sanitizeLinkField(body.customerName, 100);
     const customerEmail = sanitizeLinkField(body.customerEmail, 160).toLowerCase();
-    const { normalized: customerPhone, digits: phoneDigits } = normalizeAdminLinkPhone(body.customerPhone);
+    const { raw: rawPhone, normalized: customerPhone, digits: phoneDigits } = normalizeAdminLinkPhone(body.customerPhone);
     const vehicleName = sanitizeLinkField(body.vehicleName, 120);
     const vehicleType = sanitizeLinkField(body.vehicleType, 80);
     const notes = sanitizeLinkField(body.notes, 300);
@@ -490,18 +495,24 @@ exports.createAdminPaymentLink = async (req, res, next) => {
         ? Number(rawCarId)
         : null;
 
-    if (customerName.length < 2) {
-      return error(res, 400, 'Customer name is required (at least 2 characters).');
+    if (customerName && customerName.length < 2) {
+      return error(res, 400, 'Customer name must be at least 2 characters when provided.');
     }
-    if (!EMAIL_RE.test(customerEmail)) {
-      return error(res, 400, 'A valid customer email address is required.');
+    if (customerEmail && !EMAIL_RE.test(customerEmail)) {
+      return error(res, 400, 'Please enter a valid customer email address.');
     }
-    if (phoneDigits.length < 8 || phoneDigits.length > 15) {
-      return error(res, 400, 'A valid customer phone number is required.');
+    if (rawPhone && (phoneDigits.length < 8 || phoneDigits.length > 15)) {
+      return error(res, 400, 'Please enter a valid customer phone number.');
     }
-    if (vehicleName.length < 2) {
-      return error(res, 400, 'Car details are required (at least 2 characters).');
+    if (vehicleName && vehicleName.length < 2) {
+      return error(res, 400, 'Car details must be at least 2 characters when provided.');
     }
+
+    // Use safe internal fallback labels only for required Mongoose Booking schema fields.
+    const storedCustomerName = customerName || ADMIN_PAYMENT_LINK_DEFAULT_CUSTOMER_NAME;
+    const storedCustomerEmail = customerEmail || ADMIN_PAYMENT_LINK_DEFAULT_CUSTOMER_EMAIL;
+    const storedCustomerPhone = customerPhone || ADMIN_PAYMENT_LINK_DEFAULT_CUSTOMER_PHONE;
+    const storedVehicleName = vehicleName || ADMIN_PAYMENT_LINK_DEFAULT_VEHICLE_NAME;
 
     // Prevent accidental rapid duplicate link creation for the same customer/amount/vehicle
     if (typeof Booking.findOne === 'function') {
@@ -509,9 +520,10 @@ exports.createAdminPaymentLink = async (req, res, next) => {
       const duplicate = await Booking.findOne({
         isAdminPaymentLink: true,
         paymentStatus: 'PENDING',
-        'customer.email': customerEmail,
-        'customer.mobile': customerPhone,
-        'vehicle.name': vehicleName,
+        'customer.name': storedCustomerName,
+        'customer.email': storedCustomerEmail,
+        'customer.mobile': storedCustomerPhone,
+        'vehicle.name': storedVehicleName,
         quotedPrice: amountSar,
         createdAt: { $gte: recentCutoff },
       });
@@ -531,9 +543,9 @@ exports.createAdminPaymentLink = async (req, res, next) => {
     const booking = new Booking({
       bookingNumber,
       customer: {
-        name: customerName,
-        email: customerEmail,
-        mobile: customerPhone,
+        name: storedCustomerName,
+        email: storedCustomerEmail,
+        mobile: storedCustomerPhone,
       },
       serviceType: 'chauffeur',
       origin: notes || 'WhatsApp Booking',
@@ -550,10 +562,10 @@ exports.createAdminPaymentLink = async (req, res, next) => {
       bookingTimezone: 'Asia/Riyadh',
       vehicle: {
         carId: vehicleCarId,
-        name: vehicleName,
+        name: storedVehicleName,
         type: vehicleType,
       },
-      vehicleName,
+      vehicleName: storedVehicleName,
       pricing: {
         basePrice: amountSar,
         totalAmount: amountSar,
