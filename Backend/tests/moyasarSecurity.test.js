@@ -18,6 +18,15 @@ const {
 const { mockPaymentEndpointsEnabled } = require('../services/paymentProviders/mockPaymentGuard');
 const { allowedOriginSet } = require('../config/corsOptions');
 
+function futureLocalDate(daysAhead = 7) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 const saved = {
   MOYASAR_ENV: process.env.MOYASAR_ENV,
   MOYASAR_SECRET_KEY: process.env.MOYASAR_SECRET_KEY,
@@ -448,7 +457,7 @@ async function httpChecks() {
         destination: 'Makkah',
         pickupPlace: { id: 'jeddah-airport', iata: 'JED', nameEn: 'King Abdulaziz International Airport', cityEn: 'Jeddah', kind: 'airport' },
         dropoffPlace: { id: 'mecca', nameEn: 'Makkah', cityEn: 'Makkah', kind: 'place' },
-        travelDate: '2026-12-20',
+        travelDate: futureLocalDate(7),
         travelTime: '15:00',
         customer: { name: 'Security Test', email: 'security-pay-test@example.com', mobile: '0555992937' },
       }),

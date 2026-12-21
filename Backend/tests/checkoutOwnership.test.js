@@ -17,6 +17,15 @@ const moyasarProvider = require('../services/paymentProviders/moyasarPaymentProv
 moyasarProvider._setAllowOfflineUnitTestTransactions(true);
 const mockProvider = require('../services/paymentProviders/mockPaymentProvider');
 const { buildCorsOptions } = require('../config/corsOptions');
+
+function futureLocalDate(daysAhead = 7) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
 const {
   CHECKOUT_UNAUTHORIZED_MESSAGE,
   DEFAULT_CHECKOUT_TOKEN_TTL_MS,
@@ -472,7 +481,7 @@ async function run() {
           destination: 'Makkah',
           pickupPlace: { id: 'jeddah-airport', iata: 'JED', nameEn: 'King Abdulaziz International Airport', cityEn: 'Jeddah', kind: 'airport' },
           dropoffPlace: { id: 'mecca', nameEn: 'Makkah', cityEn: 'Makkah', kind: 'place' },
-          travelDate: '2026-12-20',
+          travelDate: futureLocalDate(7),
           travelTime: '15:00',
           customer: { name: 'Token Privacy Test', email: 'privacy@example.com', mobile: '0555992937' },
         },
@@ -548,7 +557,7 @@ async function run() {
           durationType: 'half_day',
           origin: 'Riyadh',
           destination: 'Riyadh',
-          travelDate: '2026-12-20',
+          travelDate: futureLocalDate(7),
           travelTime: '15:00',
           customer: { name: 'Custom Quote Guest', email: 'cq@example.com', mobile: '0555992937' },
         },
